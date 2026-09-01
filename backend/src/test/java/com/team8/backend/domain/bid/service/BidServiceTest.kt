@@ -26,13 +26,15 @@ import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.context.ApplicationEventPublisher
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import software.amazon.awssdk.services.s3.S3Client
 
 @SpringBootTest
 @ActiveProfiles("test")
+@RecordApplicationEvents
 internal class BidServiceTest {
     @MockitoBean
     lateinit var portOneService: PortOneService
@@ -52,8 +54,8 @@ internal class BidServiceTest {
     @MockitoBean
     lateinit var userRepository: UserRepository
 
-    @MockitoBean
-    lateinit var eventPublisher: ApplicationEventPublisher
+    @Autowired
+    lateinit var applicationEvents: ApplicationEvents
 
     private lateinit var seller: User
     private lateinit var bidder: User
@@ -133,6 +135,39 @@ internal class BidServiceTest {
                 bidCaptor.value.bidPrice,
             ).isEqualTo(2000L)
         }
+
+        @Test
+        @DisplayName("마감시간 지난 경매 입찰 시 지연 평가 동작")
+        fun fail_lazy_evaluation() {
+            // 과거 시간으로 끝난 경매 모킹
+            val pastAuction =
+                mockAuction(
+                    auctionId = AUCTION_ID,
+                    seller = seller,
+                    currentPrice = 1000L,
+                    bidUnit = 500L,
+                    endedAt = LocalDateTime.now().minusMinutes(10), // 이미 종료됨
+                )
+
+            val req = BidRequest(AUCTION_ID, 2000L)
+
+            given(auctionRepository.findByAuctionIdAndDeletedAtIsNull(AUCTION_ID)).willReturn(pastAuction)
+            given(userRepository.findById(USER_ID)).willReturn(Optional.of(bidder))
+
+            // 예외가 발생해야 하고, INVALID_AUCTION_STATE 예외여야 함
+            assertThatThrownBy {
+                bidService.createBid(USER_ID, req)
+            }.isInstanceOf(CustomException::class.java)
+                .hasMessage(ErrorCode.INVALID_AUCTION_STATE.message)
+
+            // 지연 평가 이벤트가 발행되었는지 검증
+            val events =
+                applicationEvents
+                    .stream(com.team8.backend.domain.auction.event.AuctionForceCloseEvent::class.java)
+                    .toList()
+            assertThat(events).hasSize(1)
+            assertThat(events[0].auctionId).isEqualTo(AUCTION_ID)
+        }
     }
 
     @Test
@@ -189,6 +224,9 @@ internal class BidServiceTest {
             Mockito.mock(Auction::class.java)
 
         given(auction.auctionId)
+            .willReturn(auctionId)
+
+        given(auction.id)
             .willReturn(auctionId)
 
         given(auction.seller)

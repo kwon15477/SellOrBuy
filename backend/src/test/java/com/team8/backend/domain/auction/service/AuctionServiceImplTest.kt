@@ -53,6 +53,7 @@ internal class AuctionServiceImplTest {
         auctionId: Long = 1L,
         seller: User,
         title: String = "테스트 경매 상품",
+        endedAt: LocalDateTime = LocalDateTime.now().plusDays(5),
     ): Auction =
         Auction(
             auctionId,
@@ -65,8 +66,8 @@ internal class AuctionServiceImplTest {
             null,
             50000,
             AuctionStatus.ONGOING,
-            LocalDateTime.now(),
-            LocalDateTime.now().plusDays(5),
+            LocalDateTime.now().minusDays(1),
+            endedAt,
             0L,
             null,
         )
@@ -111,6 +112,28 @@ internal class AuctionServiceImplTest {
             // Then
             assertThat(response).isNotNull
             verify(auctionRepository).findByAuctionIdAndDeletedAtIsNull(auctionId)
+        }
+
+        @Test
+        fun `success_지연평가_동작_확인`() {
+            // Given
+            val auctionId = 1L
+            val seller = mock<User>().also { whenever(it.userId).thenReturn(1L) }
+            // 마감 시간이 과거인 ONGOING 경매
+            val pastEndedAt = LocalDateTime.now().minusMinutes(5)
+            val auction = createAuction(auctionId = auctionId, seller = seller, endedAt = pastEndedAt)
+
+            whenever(auctionRepository.findByAuctionIdAndDeletedAtIsNull(auctionId)).thenReturn(auction)
+
+            // When
+            val response: AuctionResponse = auctionService.getAuction(auctionId)
+
+            // Then
+            assertThat(response).isNotNull
+            // 응답의 상태가 UNSOLD(입찰자 없음)로 변경되어야 함
+            assertThat(response.status).isEqualTo(AuctionStatus.UNSOLD)
+            // 지연 평가 이벤트가 발행되었는지 검증
+            verify(eventPublisher).publishEvent(any<com.team8.backend.domain.auction.event.AuctionForceCloseEvent>())
         }
 
         @Test

@@ -1,6 +1,7 @@
 package com.team8.backend.domain.auction.service
 
 import com.team8.backend.domain.auction.dto.response.AuctionResponse
+import com.team8.backend.domain.auction.entity.Auction
 import com.team8.backend.domain.auction.entity.AuctionStatus
 import com.team8.backend.domain.auction.repository.AuctionRepository
 import com.team8.backend.domain.auction.repository.AuctionSpecification
@@ -57,7 +58,7 @@ class AuctionServiceImpl(
         val auction =
             auctionRepository.findByAuctionIdAndDeletedAtIsNull(auctionId)
                 ?: throw CustomException(ErrorCode.AUCTION_NOT_FOUND)
-        return AuctionResponse.from(auction)
+        return auction.toEvaluatedResponse()
     }
 
     override fun getMyAuctions(
@@ -84,7 +85,24 @@ class AuctionServiceImpl(
         val auction =
             auctionRepository.findByAuctionIdAndSeller_UserIdAndDeletedAtIsNull(auctionId, userId)
                 ?: throw CustomException(ErrorCode.AUCTION_NOT_FOUND)
-        return AuctionResponse.from(auction)
+
+        return auction.toEvaluatedResponse()
+    }
+
+    private fun Auction.toEvaluatedResponse(): AuctionResponse {
+        if (this.status == AuctionStatus.ONGOING &&
+            java.time.LocalDateTime
+                .now()
+                .isAfter(this.endedAt)
+        ) {
+            eventPublisher.publishEvent(
+                com.team8.backend.domain.auction.event
+                    .AuctionForceCloseEvent(this.id),
+            )
+            val calculatedStatus = if (this.lastBidder != null) AuctionStatus.WON else AuctionStatus.UNSOLD
+            return AuctionResponse.from(this).copy(status = calculatedStatus)
+        }
+        return AuctionResponse.from(this)
     }
 
     private fun validatePageRequest(

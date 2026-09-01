@@ -148,6 +148,17 @@ class BidService(
         request: BidRequest,
         bidder: User,
     ) {
+        if (auction.status == AuctionStatus.ONGOING &&
+            LocalDateTime
+                .now()
+                .isAfter(auction.endedAt)
+        ) {
+            eventPublisher.publishEvent(
+                com.team8.backend.domain.auction.event
+                    .AuctionForceCloseEvent(auction.id),
+            )
+        }
+
         // 1. 경매 종료 여부
         if (
             LocalDateTime.now().isAfter(auction.endedAt) ||
@@ -212,6 +223,13 @@ class BidService(
             val current =
                 auctionRepository.findByAuctionIdAndDeletedAtIsNull(request.auctionId)
                     ?: throw CustomException(ErrorCode.AUCTION_NOT_FOUND)
+
+            if (current.status == AuctionStatus.ONGOING && now.isAfter(current.endedAt)) {
+                eventPublisher.publishEvent(
+                    com.team8.backend.domain.auction.event
+                        .AuctionForceCloseEvent(request.auctionId),
+                )
+            }
 
             if (current.status != AuctionStatus.ONGOING || now.isAfter(current.endedAt)) {
                 throw CustomException(ErrorCode.INVALID_AUCTION_STATE)
