@@ -16,6 +16,8 @@ services:
     ports:
       - "6379:6379"
     command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
     healthcheck:
       test: [ "CMD", "redis-cli", "ping" ]
       interval: 5s
@@ -93,3 +95,6 @@ services:
     # command: run --out influxdb=http://influxdb:8086/k6 /scripts/load-test.js
     #command: run --out influxdb=http://influxdb:8086/k6 /scripts/bid-concurrency-test.js
     command: run --out influxdb=http://influxdb:8086/k6 /scripts/image-upload-stress.js
+
+volumes:
+  redis_data:
