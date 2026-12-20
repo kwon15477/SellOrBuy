@@ -21,7 +21,7 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
     ports:
-      - "3306:3306" # 호스트의 백엔드가 localhost:3306으로 접속
+      - "127.0.0.1:3306:3306" # 호스트의 백엔드가 localhost:3306으로 접속 (외부 노출 X)
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
@@ -38,7 +38,7 @@ services:
     restart: unless-stopped
     command: [ "redis-server", "--appendonly", "yes" ]
     ports:
-      - "6379:6379" # 호스트의 백엔드가 localhost:6379로 접속
+      - "127.0.0.1:6379:6379" # 호스트의 백엔드가 localhost:6379로 접속 (외부 노출 X)
     volumes:
       - redis_data:/data
     healthcheck:
