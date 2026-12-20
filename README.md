@@ -196,6 +196,12 @@ make perf-down                              # 내리기 (데이터 유지)
 make perf-reset                             # 볼륨까지 삭제
 ```
 
+k6 기본 시나리오는 `load-test.js`입니다. 예전 기본값이던 `image-upload-stress.js`는 이제 `K6_SCRIPT`로 지정해야 합니다. `make` 없이 compose를 직접 쓸 때도 같은 변수를 넘깁니다.
+
+```bash
+K6_SCRIPT=image-upload-stress.js docker compose -f docker-compose.k6.yml run --rm k6
+```
+
 Grafana는 Next.js 개발 서버(3000)와 겹치지 않도록 `http://localhost:3001`로 노출됩니다.
 
 ## 프로필
