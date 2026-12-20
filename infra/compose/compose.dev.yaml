@@ -1,0 +1,51 @@
+# 개발용 standalone compose — 단독 실행 (compose.yaml 과 머지하지 않는다).
+#
+# MySQL/Redis만 Docker로 띄우고 Spring Boot는 IntelliJ(또는 bootRun)에서 직접 실행한다.
+#   프로필 예: dev,mysql,redis
+#
+# 기동: make dev   (= docker compose --env-file .env -f compose.dev.yaml up -d db redis --wait)
+
+name: sellorbuy-dev
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "3306:3306" # 호스트의 백엔드가 localhost:3306으로 접속
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: [ "CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: [ "redis-server", "--appendonly", "yes" ]
+    ports:
+      - "6379:6379" # 호스트의 백엔드가 localhost:6379로 접속
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  mysql_data:
+  redis_data:
