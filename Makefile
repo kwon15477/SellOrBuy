@@ -43,11 +43,12 @@ check-env: ## [공통] infra/compose/.env 존재 확인
 ## ─────────────── 개발 (DB/Redis만) ───────────────
 
 dev: check-env ## [개발] DB/Redis 기동 (IntelliJ에서 백엔드 직접 실행)
+# compose 가 실패하면 && 뒤 echo 가 실행되지 않고 if 문 전체가 실패로 끝나 make 도 실패한다.
 	@if nc -z localhost 6379 >/dev/null 2>&1; then \
-		$(call run,$(DEV) up -d db --wait); \
+		$(call run,$(DEV) up -d db --wait) && \
 		echo "✅ DB 기동 완료 → MySQL localhost:3306. Redis는 기존 localhost:6379를 사용합니다."; \
 	else \
-		$(call run,$(DEV) up -d db redis --wait); \
+		$(call run,$(DEV) up -d db redis --wait) && \
 		echo "✅ DB/Redis 기동 완료 → MySQL localhost:3306, Redis localhost:6379."; \
 	fi
 	@echo "   IntelliJ에서 dev,mysql,redis 프로필로 BackendApplication을 실행하세요."
