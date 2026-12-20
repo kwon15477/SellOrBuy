@@ -81,7 +81,15 @@ reset: check-env ## [전체] 전체 스택 컨테이너와 볼륨 삭제 ⚠️ 
 
 ## ─────────────── 부하 테스트 (k6) ───────────────
 
+# k6 compose 는 6379(Redis), 8080(backend)을 호스트에 연다. make dev / make up / IntelliJ 백엔드와 동시에 띄우지 않는다.
 perf: ## [부하] k6용 backend + influxdb + grafana 기동 (backend/.env 필요)
+	@for port in 6379 8080; do \
+		if nc -z localhost $$port >/dev/null 2>&1; then \
+			echo "❌ localhost:$$port 포트가 이미 사용 중입니다. k6 stack은 6379/8080을 씁니다."; \
+			echo "   make dev-down / make down / IntelliJ 백엔드 / 기존 k6 stack(make perf-down)을 먼저 종료하세요."; \
+			exit 1; \
+		fi; \
+	done
 	$(PERF_DC) up -d --build --wait backend influxdb grafana
 	@echo "📊 Grafana → http://localhost:3001"
 
