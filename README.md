@@ -114,7 +114,14 @@ make dev
 
 MySQL(`localhost:3306`)과 Redis(`localhost:6379`)가 뜹니다. 호스트에서 이미 6379를 쓰고 있으면 MySQL만 띄우고 기존 Redis를 사용합니다.
 
-IntelliJ 실행 설정에서 Active profiles를 `dev,mysql,redis`로 지정하고 `BackendApplication`을 실행합니다. `mysql` 프로필(`application-mysql.yaml`)은 `DB_NAME`/`DB_USERNAME`/`DB_PASSWORD` 환경변수를 읽고, 없으면 `.env.example`과 같은 기본값(`sellorbuy`)을 씁니다. `PORTONE_API_KEY` 등 기본값이 없는 변수는 IntelliJ 환경변수로 넣어야 합니다.
+IntelliJ 실행 설정에서 Active profiles를 `dev,mysql,redis`로 지정하고 `BackendApplication`을 실행합니다. `mysql` 프로필(`application-mysql.yaml`)은 `DB_NAME`/`DB_USERNAME`/`DB_PASSWORD` 환경변수를 읽고, 없으면 `.env.example`과 같은 기본값(`sellorbuy`)을 씁니다. IntelliJ에서 실행할 때는 `infra/compose/.env`가 자동으로 읽히지 않으므로, 아래 변수를 실행 설정의 Environment variables에 넣어야 기동됩니다. 결제·이미지 업로드를 테스트하지 않으면 더미값이면 됩니다.
+
+| 변수 | 비어 있을 때 |
+| --- | --- |
+| `PORTONE_API_KEY`, `PORTONE_API_SECRET` | 기본값이 없어 플레이스홀더 해석 실패로 기동 실패 |
+| `AWS_ACCESS_KEY`, `AWS_SECRET_KEY` | 기본값이 빈 문자열이라 `S3Config`의 자격증명 생성에서 예외가 나 기동 실패 |
+
+예: `PORTONE_API_KEY=dummy;PORTONE_API_SECRET=dummy;AWS_ACCESS_KEY=dummy;AWS_SECRET_KEY=dummy`
 
 ```bash
 ./gradlew bootRun --args='--spring.profiles.active=dev,mysql,redis'
