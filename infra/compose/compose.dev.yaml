@@ -1,0 +1,53 @@
+# 개발용 standalone compose — 단독 실행 (compose.yaml 과 머지하지 않는다).
+#
+# MySQL/Redis만 Docker로 띄우고 Spring Boot는 IntelliJ(또는 bootRun)에서 직접 실행한다.
+#   프로필 예: dev,mysql,redis
+#
+# 기동: make dev   (= docker compose --env-file .env -f compose.dev.yaml up -d db redis --wait)
+
+name: sellorbuy-dev
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "127.0.0.1:3306:3306" # 호스트의 백엔드가 localhost:3306으로 접속 (외부 노출 X)
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      # 첫 기동 때 초기화용 임시 서버(--skip-networking)는 소켓으로만 응답하므로 TCP(127.0.0.1)로 확인한다.
+      # 앱 계정으로 실제 쿼리를 날려 사용자 생성까지 끝났는지 함께 확인한다.
+      test: [ "CMD-SHELL", "mysql -h 127.0.0.1 -P 3306 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" -e 'SELECT 1' >/dev/null 2>&1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: [ "redis-server", "--appendonly", "yes" ]
+    ports:
+      - "127.0.0.1:6379:6379" # 호스트의 백엔드가 localhost:6379로 접속 (외부 노출 X)
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  mysql_data:
+  redis_data:

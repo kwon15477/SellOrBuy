@@ -40,10 +40,13 @@ services:
       SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT: org.hibernate.dialect.MySQLDialect
       JWT_SECRET: k6-test-jwt-secret-must-be-32chars!!
       AWS_REGION: ap-northeast-2
+      SPRING_DATA_REDIS_HOST: redis
     ports:
       - "8080:8080"
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     deploy:
       resources:
@@ -71,7 +74,7 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
     ports:
-      - "3000:3000"
+      - "3001:3000" # Next.js(3000)와 충돌 방지
     volumes:
       - ./k6/grafana/provisioning:/etc/grafana/provisioning
     depends_on:
@@ -89,12 +92,10 @@ services:
     volumes:
       - ./k6/scripts:/scripts
       - ./k6/results:/results
-    # 기본값: load-test. 다른 시나리오 실행 시 command 오버라이드:
-    # docker compose -f docker-compose.k6.yml run --rm k6 \
-    #   run --out influxdb=http://influxdb:8086/k6 /scripts/stress-test.js
-    # command: run --out influxdb=http://influxdb:8086/k6 /scripts/load-test.js
-    #command: run --out influxdb=http://influxdb:8086/k6 /scripts/bid-concurrency-test.js
-    command: run --out influxdb=http://influxdb:8086/k6 /scripts/image-upload-stress.js
+    # 시나리오는 K6_SCRIPT 로 고른다. 기본값은 load-test.js (이전 기본값 image-upload-stress.js 에서 변경).
+    #   make perf-run K6_SCRIPT=image-upload-stress.js
+    #   K6_SCRIPT=image-upload-stress.js docker compose -f docker-compose.k6.yml run --rm k6
+    command: run --out influxdb=http://influxdb:8086/k6 /scripts/${K6_SCRIPT:-load-test.js}
 
 volumes:
   redis_data:
