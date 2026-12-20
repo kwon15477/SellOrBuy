@@ -11,11 +11,13 @@ COMPOSE_DIR := infra/compose
 ENV_FILE    := $(COMPOSE_DIR)/.env
 DC          := docker compose --env-file .env
 BASE        := -f compose.yaml
-DEV         := -f compose.dev.yaml   # dev 는 단독 실행 (base 머지 안 함)
+# dev 는 단독 실행 (base 머지 안 함)
+DEV         := -f compose.dev.yaml
 
 # 부하 테스트(k6) — 루트 docker-compose.k6.yml (backend/.env 필요)
 PERF_DC     := docker compose -f docker-compose.k6.yml
-K6_SCRIPT   ?= load-test.js          # make perf-run K6_SCRIPT=stress-test.js 로 교체 가능
+# make perf-run K6_SCRIPT=stress-test.js 로 교체 가능
+K6_SCRIPT   ?= load-test.js
 
 # 로컬 compose 명령은 infra/compose/.env 로 실행
 define run
@@ -83,7 +85,7 @@ perf: ## [부하] k6용 backend + influxdb + grafana 기동 (backend/.env 필요
 	@echo "📊 Grafana → http://localhost:3001"
 
 perf-run: ## [부하] k6 실행 (기본 load-test.js, K6_SCRIPT=파일명 으로 변경)
-	K6_SCRIPT=$(strip $(K6_SCRIPT)) $(PERF_DC) run --rm k6
+	K6_SCRIPT=$(K6_SCRIPT) $(PERF_DC) run --rm k6
 
 perf-down: ## [부하] k6 stack 내리기 (데이터 유지)
 	$(PERF_DC) down
