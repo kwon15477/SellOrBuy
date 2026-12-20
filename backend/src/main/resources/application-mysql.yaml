@@ -1,0 +1,9 @@
+# 호스트에서 실행하는 백엔드를 Docker MySQL(make dev, localhost:3306)에 붙이는 프로필.
+# IntelliJ 예: Active profiles = dev,mysql,redis
+# ddl-auto 등 JPA 설정은 함께 켜는 프로필(dev)을 따른다. MySQL dialect 는 Hibernate 가 자동 감지한다.
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/${DB_NAME:sellorbuy}?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    username: ${DB_USERNAME:sellorbuy}
+    password: ${DB_PASSWORD:sellorbuy}
+    driver-class-name: com.mysql.cj.jdbc.Driver
