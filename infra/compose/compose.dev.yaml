@@ -25,7 +25,9 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: [ "CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent" ]
+      # 첫 기동 때 초기화용 임시 서버(--skip-networking)는 소켓으로만 응답하므로 TCP(127.0.0.1)로 확인한다.
+      # 앱 계정으로 실제 쿼리를 날려 사용자 생성까지 끝났는지 함께 확인한다.
+      test: [ "CMD-SHELL", "mysql -h 127.0.0.1 -P 3306 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" -e 'SELECT 1' >/dev/null 2>&1" ]
       interval: 10s
       timeout: 5s
       retries: 10
