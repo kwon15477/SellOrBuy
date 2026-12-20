@@ -92,12 +92,9 @@ services:
     volumes:
       - ./k6/scripts:/scripts
       - ./k6/results:/results
-    # 기본값: load-test. 다른 시나리오 실행 시 command 오버라이드:
-    # docker compose -f docker-compose.k6.yml run --rm k6 \
-    #   run --out influxdb=http://influxdb:8086/k6 /scripts/stress-test.js
-    # command: run --out influxdb=http://influxdb:8086/k6 /scripts/load-test.js
-    #command: run --out influxdb=http://influxdb:8086/k6 /scripts/bid-concurrency-test.js
-    # K6_SCRIPT 로 시나리오 교체: make perf-run K6_SCRIPT=image-upload-stress.js
+    # 시나리오는 K6_SCRIPT 로 고른다. 기본값은 load-test.js (이전 기본값 image-upload-stress.js 에서 변경).
+    #   make perf-run K6_SCRIPT=image-upload-stress.js
+    #   K6_SCRIPT=image-upload-stress.js docker compose -f docker-compose.k6.yml run --rm k6
     command: run --out influxdb=http://influxdb:8086/k6 /scripts/${K6_SCRIPT:-load-test.js}
 
 volumes:
