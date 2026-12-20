@@ -24,6 +24,12 @@ define run
 	cd $(COMPOSE_DIR) && $(DC) $(1)
 endef
 
+# 상태 확인/정리용: .env 가 없어도 동작하도록 .env.example 로 보간한다.
+SAFE_ENV    := $(if $(wildcard $(ENV_FILE)),.env,.env.example)
+define run_safe
+	cd $(COMPOSE_DIR) && docker compose --env-file $(SAFE_ENV) $(1)
+endef
+
 .DEFAULT_GOAL := help
 .PHONY: help check-env dev dev-down dev-logs dev-reset up down logs reset perf perf-run perf-down perf-reset ps all-down all-reset
 
@@ -104,17 +110,18 @@ perf-reset: ## [부하] k6 stack 컨테이너와 볼륨 삭제
 
 ## ─────────────── 상태 / 정리 ───────────────
 
-ps: check-env ## [공통] 실행 중인 컨테이너 상태 보기
-	$(call run,$(DEV) ps)
-	$(call run,$(BASE) ps)
+# 아래 세 타깃은 .env 없이도 동작하고, 한 스택이 실패해도 다음 스택으로 넘어간다(- 접두사).
+ps: ## [공통] 실행 중인 컨테이너 상태 보기
+	-$(call run_safe,$(DEV) ps)
+	-$(call run_safe,$(BASE) ps)
 	-$(PERF_DC) ps
 
-all-down: check-env ## [공통] 모든 컨테이너 내리기 (데이터 유지) — dev + 전체 + k6
-	$(call run,$(DEV) down)
-	$(call run,$(BASE) down)
+all-down: ## [공통] 모든 컨테이너 내리기 (데이터 유지) — dev + 전체 + k6
+	-$(call run_safe,$(DEV) down)
+	-$(call run_safe,$(BASE) down)
 	-$(PERF_DC) down
 
-all-reset: check-env ## [공통] 모든 컨테이너와 볼륨 삭제 ⚠️ 데이터 전부 삭제 — dev + 전체 + k6
-	$(call run,$(DEV) down -v)
-	$(call run,$(BASE) down -v)
+all-reset: ## [공통] 모든 컨테이너와 볼륨 삭제 ⚠️ 데이터 전부 삭제 — dev + 전체 + k6
+	-$(call run_safe,$(DEV) down -v)
+	-$(call run_safe,$(BASE) down -v)
 	-$(PERF_DC) down -v
