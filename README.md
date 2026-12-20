@@ -60,7 +60,8 @@ src/main/java/com/team8/backend
 - JDK 25
 - Gradle Wrapper 사용 권장
 - 로컬 개발은 기본값으로 H2 파일 DB를 사용하므로 별도 DB 설치 없이 실행할 수 있습니다.
-- Redis는 `redis` 프로필을 켤 때만 필요합니다.
+- Redis는 프로필과 무관하게 항상 필요합니다. 분산 락용 Redisson 클라이언트가 기동 시 `localhost:6379`(또는 `SPRING_DATA_REDIS_HOST`)에 연결합니다. `redis` 프로필은 Refresh Token 저장소와 Redis health 체크만 추가로 켭니다.
+- Docker로 MySQL/Redis를 띄우려면 Docker(Compose v2)와 `make`가 필요합니다.
 - 운영 또는 MySQL 연동 환경에서는 MySQL 접속 정보가 필요합니다.
 
 ## 로컬 실행
@@ -82,6 +83,61 @@ H2 콘솔 접속 정보:
 JDBC URL: jdbc:h2:./db_dev;MODE=MySQL
 User Name: sa
 Password:
+```
+
+## Docker Compose로 실행
+
+로컬 인프라는 `infra/compose/`의 compose 파일과 루트 `Makefile`로 실행합니다. 프론트엔드는 컨테이너화하지 않으므로 `frontend/`에서 `npm run dev`(포트 `3000`)로 실행합니다.
+
+### 1. 환경변수 파일 준비
+
+```bash
+cp infra/compose/.env.example infra/compose/.env
+```
+
+`infra/compose/.env`는 git에 올라가지 않습니다. 주요 값:
+
+| 변수 | 설명 |
+| --- | --- |
+| `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `MYSQL_ROOT_PASSWORD` | MySQL 컨테이너 초기화 및 백엔드 접속 정보 |
+| `JWT_SECRET` | 32자 이상 필수 |
+| `PORTONE_API_KEY`, `PORTONE_API_SECRET` | 기본값이 없어 비어 있으면 기동 실패. 결제를 테스트하지 않으면 더미값 유지 |
+| `AWS_S3_BUCKET`, `AWS_ACCESS_KEY`, `AWS_SECRET_KEY` | 빈 값이면 S3 클라이언트 생성이 실패하므로 더미값 유지. 이미지 업로드를 쓰려면 실제 값 입력 |
+| `GOOGLE_OAUTH_*`, `NAVER_OAUTH_*` | 선택. 쓸 때만 주석을 풀고 채움 |
+| `BACKEND_PORT` | `make up` 시 백엔드 호스트 포트 (기본 `8080`) |
+
+### 2. DB/Redis만 Docker로 띄우고 백엔드는 IntelliJ에서 실행 (권장)
+
+```bash
+make dev
+```
+
+MySQL(`localhost:3306`)과 Redis(`localhost:6379`)가 뜹니다. 호스트에서 이미 6379를 쓰고 있으면 MySQL만 띄우고 기존 Redis를 사용합니다.
+
+IntelliJ 실행 설정에서 Active profiles를 `dev,mysql,redis`로 지정하고 `BackendApplication`을 실행합니다. `mysql` 프로필(`application-mysql.yaml`)은 `DB_NAME`/`DB_USERNAME`/`DB_PASSWORD` 환경변수를 읽고, 없으면 `.env.example`과 같은 기본값(`sellorbuy`)을 씁니다. `PORTONE_API_KEY` 등 기본값이 없는 변수는 IntelliJ 환경변수로 넣어야 합니다.
+
+```bash
+./gradlew bootRun --args='--spring.profiles.active=dev,mysql,redis'
+```
+
+### 3. 백엔드까지 전부 컨테이너로 실행
+
+```bash
+make up
+```
+
+백엔드 이미지를 빌드한 뒤 db + redis + backend를 띄우고 health check가 통과할 때까지 기다립니다. 백엔드는 `http://localhost:8080`(`127.0.0.1`에만 바인딩)이며 기본 프로필은 `dev,redis`입니다. db와 redis는 호스트 포트를 노출하지 않습니다.
+
+### 주요 명령
+
+```bash
+make help       # 전체 명령 목록
+make dev-down   # DB/Redis 내리기 (데이터 유지)
+make dev-reset  # DB/Redis 볼륨 삭제
+make down       # 전체 스택 내리기
+make logs       # 백엔드 로그
+make ps         # 컨테이너 상태
+make all-down   # 모든 compose 스택 내리기
 ```
 
 ## 테스트
@@ -107,7 +163,21 @@ docker build -t 8thlayer-backend .
 docker run --rm -p 8080:8080 8thlayer-backend
 ```
 
-프로덕션 프로필이나 외부 DB를 사용할 경우 `-e` 옵션으로 환경변수를 전달하세요.
+프로덕션 프로필이나 외부 DB를 사용할 경우 `-e` 옵션으로 환경변수를 전달하세요. 로컬에서 MySQL/Redis와 함께 띄우려면 [Docker Compose로 실행](#docker-compose로-실행)을 참고하세요.
+
+## 부하 테스트 (k6)
+
+루트의 `docker-compose.k6.yml`로 MySQL, Redis, 백엔드(`prod,k6` 프로필), InfluxDB, Grafana, k6를 띄웁니다. 백엔드 컨테이너는 `backend/.env`를 `env_file`로 읽으므로 이 파일이 있어야 합니다. 시나리오는 `k6/scripts/`에 있습니다.
+
+```bash
+make perf                                   # backend + influxdb + grafana 기동
+make perf-run                               # k6 실행 (기본 load-test.js)
+make perf-run K6_SCRIPT=stress-test.js      # 다른 시나리오 실행
+make perf-down                              # 내리기 (데이터 유지)
+make perf-reset                             # 볼륨까지 삭제
+```
+
+Grafana는 Next.js 개발 서버(3000)와 겹치지 않도록 `http://localhost:3001`로 노출됩니다.
 
 ## 프로필
 
@@ -116,7 +186,8 @@ docker run --rm -p 8080:8080 8thlayer-backend
 | `dev` | 로컬 개발용. H2 콘솔 활성화, JPA `ddl-auto=update` |
 | `test` | 테스트용. 인메모리 H2 DB, 테스트 업로드 디렉터리 사용 |
 | `prod` | 운영용. MySQL 드라이버 사용, Actuator health만 노출 |
-| `redis` | Redis 기반 Refresh Token 저장소 활성화 |
+| `redis` | Redis 기반 Refresh Token 저장소, Redis health 활성화 (Redis 연결 자체는 항상 필요) |
+| `mysql` | 로컬 Docker MySQL(`localhost:3306`) 접속. `dev,mysql,redis`처럼 함께 사용 |
 | `k6` | 성능 테스트용 데이터 초기화/설정에 사용 |
 
 여러 프로필은 쉼표로 함께 사용할 수 있습니다.
