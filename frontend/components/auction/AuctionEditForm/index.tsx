@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useUpdateAuction } from "@/lib/hooks/useAuction";
 import { auctionSchema, type AuctionFormValues } from "@/lib/validations/auctionSchema";
@@ -35,7 +35,7 @@ export default function AuctionEditForm({ auction }: AuctionEditFormProps) {
     setValue,
     formState: { errors },
   } = useForm<AuctionFormValues>({
-    resolver: zodResolver(auctionSchema) as any,
+    resolver: zodResolver(auctionSchema) as Resolver<AuctionFormValues>,
     defaultValues: {
       title: auction.title,
       description: auction.description ?? "",
