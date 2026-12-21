@@ -3,10 +3,35 @@
 import { usePayOrder } from "./useOrder";
 import { toast } from "sonner";
 
-// V2 SDK를 위한 타입 선언
+// V2 SDK를 위한 타입 선언 (이 훅에서 사용하는 필드만 정의)
+interface PortOnePaymentRequest {
+  storeId: string;
+  channelKey: string;
+  paymentId: string;
+  orderName: string;
+  totalAmount: number;
+  currency: string;
+  payMethod: string;
+  customer?: {
+    email?: string;
+  };
+  redirectUrl?: string;
+}
+
+// V2는 실패·취소 시 code와 message가 채워진다
+interface PortOnePaymentResponse {
+  code?: string | null;
+  message?: string;
+  paymentId: string;
+}
+
+interface PortOneSdk {
+  requestPayment(request: PortOnePaymentRequest): Promise<PortOnePaymentResponse>;
+}
+
 declare global {
   interface Window {
-    PortOne: any;
+    PortOne?: PortOneSdk;
   }
 }
 
@@ -71,13 +96,13 @@ export function usePayment() {
           console.log("[PortOne-V2] 백엔드 처리 완료");
           window.location.href = `/orders/${orderData.orderId}/success`;
         },
-        onError: (err: any) => {
+        onError: (err: Error) => {
           console.error("[PortOne-V2] 백엔드 검증 에러:", err);
           toast.error(err.message || "결제 검증에 실패했습니다.");
         }
       });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("[PortOne-V2] 예외 발생:", error);
       toast.error("결제 진행 중 예상치 못한 오류가 발생했습니다.");
     }

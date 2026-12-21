@@ -2,7 +2,7 @@
 
 import {useEffect, useState} from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2, ShoppingCart, Truck, PackageX, Ban } from "lucide-react";
@@ -59,7 +59,7 @@ function BidForm({auction,currentPrice,}: { auction: AuctionResponse; currentPri
     reset,
     formState: { errors },
   } = useForm<BidForm>({
-    resolver: zodResolver(bidSchema) as any,
+    resolver: zodResolver(bidSchema) as Resolver<BidForm>,
     // 초기값을 최소 입찰가로 설정하여 유저가 바로 입찰 버튼을 누를 수 있게 배려
     defaultValues: {
       bidPrice: minBid,

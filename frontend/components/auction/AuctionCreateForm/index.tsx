@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useCreateAuction } from "@/lib/hooks/useAuction";
@@ -27,7 +27,7 @@ export function AuctionCreateForm() {
     clearErrors,   // 💡 에러 해제를 위해 추가
     formState: { errors },
   } = useForm<AuctionFormValues>({
-    resolver: zodResolver(auctionSchema) as any,
+    resolver: zodResolver(auctionSchema) as Resolver<AuctionFormValues>,
     defaultValues: { 
       title: "",
       description: "",
