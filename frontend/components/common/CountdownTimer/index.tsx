@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { formatTimeLeft } from "@/lib/utils/auctionHelpers";
 import { isPast, parseISO } from "date-fns";
@@ -11,6 +11,8 @@ interface CountdownTimerProps {
   className?: string;
 }
 
+const subscribeNoop = () => () => {};
+
 /**
  * 경매 종료까지 남은 시간을 실시간으로 표시한다.
  * SSR 하이드레이션 불일치를 방지하기 위해 마운트 후 렌더링한다.
@@ -20,13 +22,20 @@ export function CountdownTimer({
   onExpire,
   className,
 }: CountdownTimerProps) {
-  const [mounted, setMounted] = useState(false);
-  const [timeLeft, setTimeLeft] = useState("");
+  // 서버 렌더·하이드레이션 중에는 false, 클라이언트에서는 true
+  const mounted = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  const [timeLeft, setTimeLeft] = useState(() => formatTimeLeft(endedAt));
 
-  useEffect(() => {
-    setMounted(true);
+  // endedAt이 바뀌면 남은 시간을 즉시 다시 계산한다 (렌더 중 이전 값과 비교해 조정)
+  const [prevEndedAt, setPrevEndedAt] = useState(endedAt);
+  if (prevEndedAt !== endedAt) {
+    setPrevEndedAt(endedAt);
     setTimeLeft(formatTimeLeft(endedAt));
-  }, [endedAt]);
+  }
 
   useEffect(() => {
     if (!mounted) return;

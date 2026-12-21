@@ -61,7 +61,9 @@ export default function AuctionDetailPage({ params }: AuctionDetailPageProps) {
 
         const fetchBids = async () => {
             const res = await getAuctionBids(id);
-            const normalized = res.result.map((b) => normalizeBid(b));
+            const normalized: BidResponse[] = res.result.map((b: unknown) =>
+                normalizeBid(b),
+            );
 
             // 최신순 정렬 (내림차순)
             normalized.sort(

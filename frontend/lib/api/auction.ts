@@ -119,7 +119,7 @@ export async function createAuction(data: AuctionFormValues): Promise<AuctionRes
       let errorMessage = "알 수 없는 오류가 발생했습니다.";
       try {
         // 백엔드의 ApiResponse 구조에서 message 추출 시도
-        const errorResult: ApiResponse<any> = await res.json();
+        const errorResult: ApiResponse<unknown> = await res.json();
         errorMessage = errorResult.message || `HTTP error! status: ${res.status}`;
       } catch (jsonError) {
         // JSON 파싱 실패 시 (예: 서버가 HTML 에러 페이지를 반환할 때)
@@ -187,7 +187,7 @@ export async function updateAuction(
   const formData = new FormData();
 
   // 1. 수정 데이터 구성 (Partial 타입이므로 값이 있는 경우만 보냄)
-  const requestDto: any = {
+  const requestDto = {
     title: data.title,
     description: data.description,
     durationInDays: data.duration,
@@ -218,7 +218,7 @@ export async function updateAuction(
     });
 
     if (!res.ok) {
-      const errorResult: ApiResponse<any> = await res.json();
+      const errorResult: ApiResponse<unknown> = await res.json();
       throw new Error(errorResult.message || "경매 수정에 실패했습니다.");
     }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Pagination,
   PaginationContent,
@@ -27,9 +27,13 @@ interface AuctionGridProps {
 export function AuctionGrid({ keyword, sort, minPrice, maxPrice, statuses }: AuctionGridProps = {}) {
   const [page, setPage] = useState(0);
 
-  useEffect(() => {
+  // 필터가 바뀌면 첫 페이지로 되돌린다 (렌더 중 이전 값과 비교해 조정)
+  const filters = [keyword, sort, minPrice, maxPrice, statuses] as const;
+  const [prevFilters, setPrevFilters] = useState(filters);
+  if (filters.some((value, i) => !Object.is(value, prevFilters[i]))) {
+    setPrevFilters(filters);
     setPage(0);
-  }, [keyword, sort, minPrice, maxPrice, statuses]);
+  }
 
   const { data, isLoading, isError } = useAuctions(page, PAGE_SIZE, keyword, sort, minPrice, maxPrice, statuses);
 
