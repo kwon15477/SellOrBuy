@@ -67,7 +67,7 @@ export function usePayOrder() {
       queryClient.invalidateQueries({ queryKey: ["order", variables.orderId] });
       toast.success("결제 처리가 완료되었습니다.");
     },
-    onError: (err: any) => {
+    onError: (err: Error) => {
       toast.error(err.message || "결제 검증에 실패했습니다.");
     }
   });
