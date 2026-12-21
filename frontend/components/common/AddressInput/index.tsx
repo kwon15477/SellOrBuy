@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import Script from "next/script";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,22 +26,21 @@ export function AddressInput({ value, onChange, error }: AddressInputProps) {
   const [zipCode, setZipCode] = useState("");
   const [roadAddress, setRoadAddress] = useState("");
   const [detailAddress, setDetailAddress] = useState("");
-  const initializedRef = useRef(false);
+  const [initialized, setInitialized] = useState(false);
 
   // profile edit 등에서 기존 주소 초기화 (우편번호 파싱)
-  useEffect(() => {
-    if (!initializedRef.current && value) {
-      const match = value.match(/^\[(\d{5})\] (.+?)(?:\s*\|\s*(.+))?$/);
-      if (match) {
-        setZipCode(match[1]);
-        setRoadAddress(match[2]);
-        setDetailAddress(match[3] ?? "");
-      } else {
-        setRoadAddress(value);
-      }
-      initializedRef.current = true;
+  // value가 처음 채워지는 렌더에서 한 번만 조정한다 (비동기로 늦게 들어오는 경우 포함)
+  if (!initialized && value) {
+    const match = value.match(/^\[(\d{5})\] (.+?)(?:\s*\|\s*(.+))?$/);
+    if (match) {
+      setZipCode(match[1]);
+      setRoadAddress(match[2]);
+      setDetailAddress(match[3] ?? "");
+    } else {
+      setRoadAddress(value);
     }
-  }, [value]);
+    setInitialized(true);
+  }
 
   const combine = (zip: string, road: string, detail: string) =>
     `[${zip}] ${road}${detail ? " | " + detail : ""}`;
