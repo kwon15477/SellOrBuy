@@ -86,11 +86,15 @@ jobs:
         run: ./gradlew test
 
       - name: Upload test report
-        if: ${{ failure() }}
+        # 타임아웃은 cancelled로 끝나므로 cancelled()도 포함한다.
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: backend-test-report
-          path: backend/build/reports/tests/test
+          path: |
+            backend/build/reports/tests/test
+            backend/build/test-results/test
+          if-no-files-found: ignore
           retention-days: 7
 
   frontend-check:
